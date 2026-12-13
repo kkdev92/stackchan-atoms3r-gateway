@@ -13,6 +13,27 @@ changes something on this side.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Breaking
+
+The SDK still targets .NET 10. If you pin dependencies in your application, update the
+following minimum versions before upgrading the eight packages together.
+
+- AgentFramework now requires `Microsoft.Extensions.AI` 11.0.1 (was 10.11.0).
+- AgentFramework, Capabilities and Runtime now require
+  `Microsoft.Extensions.Logging.Abstractions` 11.0.0 (was 10.0.13).
+
+### Changed
+
+- AgentFramework also raises the minimum versions of `Microsoft.Agents.AI` and
+  `Microsoft.Agents.AI.OpenAI` from 1.26.0 to 1.29.0, `OpenAI` from 2.14.0 to 2.15.0
+  and `Microsoft.Extensions.Hosting.Abstractions` from 10.0.13 to 10.0.16.
+- AgentFramework, Diagnostics and Runtime raise the minimum version of
+  `Microsoft.Extensions.Options.ConfigurationExtensions` from 10.0.13 to 10.0.16.
+
+The public API and device protocol are unchanged. No firmware update is required.
+
 ## [0.1.2] - 2026-11-19
 
 The code of the eight packages is what 0.1.1 shipped. Only one dependency floor moves, to the
@@ -91,7 +112,8 @@ First release, published to NuGet.org.
 - Verified on real hardware. Regression coverage includes admission ordering, malformed WAV
   chunk lengths, and parser complexity
 
-[Unreleased]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/kkdev92/stackchan-atoms3r-gateway/releases/tag/v0.1.0
