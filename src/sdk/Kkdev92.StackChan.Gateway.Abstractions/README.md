@@ -49,5 +49,5 @@ capabilities, and other behavior.
 - License: MIT
 - Targets: .NET 10
 
-> **Note:** this SDK is under development (`0.1.x`). The public surface may change
+> **Note:** this SDK is under development (`0.2.x`). The public surface may change
 > before 1.0.

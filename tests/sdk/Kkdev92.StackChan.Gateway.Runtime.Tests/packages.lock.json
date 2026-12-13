@@ -217,7 +217,7 @@
       "kkdev92.stackchan.gateway.runtime": {
         "type": "Project",
         "dependencies": {
-          "Kkdev92.StackChan.Gateway.Abstractions": "[0.1.2, )",
+          "Kkdev92.StackChan.Gateway.Abstractions": "[0.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "Microsoft.Extensions.Options.ConfigurationExtensions": "[10.0.16, )"
         }
@@ -225,7 +225,7 @@
       "kkdev92.stackchan.gateway.testkit": {
         "type": "Project",
         "dependencies": {
-          "Kkdev92.StackChan.Gateway.Abstractions": "[0.1.2, )"
+          "Kkdev92.StackChan.Gateway.Abstractions": "[0.2.0, )"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {

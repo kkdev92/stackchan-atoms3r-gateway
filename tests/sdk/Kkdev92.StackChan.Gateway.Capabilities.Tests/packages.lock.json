@@ -177,7 +177,7 @@
       "kkdev92.stackchan.gateway.capabilities": {
         "type": "Project",
         "dependencies": {
-          "Kkdev92.StackChan.Gateway.Abstractions": "[0.1.2, )",
+          "Kkdev92.StackChan.Gateway.Abstractions": "[0.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
         }
       },
