@@ -32,6 +32,18 @@ following minimum versions before upgrading the eight packages together.
 - AgentFramework, Diagnostics and Runtime raise the minimum version of
   `Microsoft.Extensions.Options.ConfigurationExtensions` from 10.0.13 to 10.0.16.
 
+### Fixed
+
+- `WavAudio.ToTargetPcm` rejects audio whose sample rate is outside 4 kHz to 384 kHz with
+  `InvalidDataException`. A rate near zero could make the converted audio up to 16,000 times
+  larger than its input, and a rate of 2^31 Hz or more failed with `OverflowException`.
+- In the reference host, speech recognition and synthesis responses are no longer received past
+  `MaxResponseBytes`, and weather responses past 64 KB. The whole body used to be held in memory
+  first. If your own provider calls `ProviderResponse.ReadAtMostAsync`, send the request with
+  `HttpCompletionOption.ResponseHeadersRead` so that the limit works the same way.
+- In the reference host, requests to `/health/providers` that arrive during a check share its
+  result. Each of them used to open its own connections to the downstream services.
+
 The public API and device protocol are unchanged. No firmware update is required.
 
 ## [0.1.2] - 2026-11-19

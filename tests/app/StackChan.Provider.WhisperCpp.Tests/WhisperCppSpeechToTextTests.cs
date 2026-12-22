@@ -456,7 +456,72 @@ public sealed class WhisperCppSpeechToTextTests
         await Should.ThrowAsync<OperationCanceledException>(() => running);
     }
 
+    [Fact]
+    public async Task 上限を超える応答は_残りを受け取らずに打ち切る()
+    {
+        // Rejecting a body only after buffering all of it would not bound memory usage.
+        var body = new ObservedBody(length: 1024 * 1024);
+
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "*").Respond(new StreamContent(body));
+
+        using var client = handler.ToHttpClient();
+        var stt = new WhisperCppSpeechToText(
+            () => client, new WhisperCppOptions { MaxResponseBytes = 4096 });
+
+        var exception = await Should.ThrowAsync<ProviderException>(
+            () => stt.TranscribeAsync(Wav(), TestContext.Current.CancellationToken));
+
+        exception.Code.ShouldBe(GatewayErrorCode.Unavailable);
+        exception.Retryable.ShouldBeFalse();
+        exception.Message.ShouldBe("speech recognition failed");
+
+        // Allow the one extra read that tells an oversized body from one of exactly the limit.
+        body.BytesRead.ShouldBeLessThanOrEqualTo(4096 + 8192);
+    }
+
+    [Fact]
+    public async Task 応答の途中で接続が切れたら_再試行可能なエラーとして扱う()
+    {
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "*").Respond(
+            new StreamContent(new ObservedBody(length: 1024 * 1024, failAt: 2048)));
+
+        using var client = handler.ToHttpClient();
+        var stt = new WhisperCppSpeechToText(() => client, Options);
+
+        var exception = await Should.ThrowAsync<ProviderException>(
+            () => stt.TranscribeAsync(Wav(), TestContext.Current.CancellationToken));
+
+        exception.Code.ShouldBe(GatewayErrorCode.Unavailable);
+        exception.Retryable.ShouldBeTrue();
+        exception.Message.ShouldBe("speech recognition failed");
+    }
+
     private static PcmAudio Wav() => new(new short[160], 16000, 1);
+
+    /// <summary>A response body that records how much was read and can fail partway.</summary>
+    private sealed class ObservedBody(int length, int failAt = int.MaxValue)
+        : MemoryStream(new byte[length])
+    {
+        public long BytesRead { get; private set; }
+
+        // Hide the length, as a body arriving in chunks does.
+        public override bool CanSeek => false;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (BytesRead >= failAt)
+            {
+                throw new IOException("The connection was closed.");
+            }
+
+            var read = base.Read(buffer, offset, count);
+            BytesRead += read;
+
+            return read;
+        }
+    }
 
     /// <summary>A handler that records sent HTTP requests.</summary>
     /// <remarks>

@@ -193,7 +193,7 @@ can fail or return unexpected data.
 | Startup refusal | Unauthenticated plus non-loopback listening stops startup. Overriding it is an explicit setting, so it cannot happen by accident |
 | Identifier allowlist | Device, boot, and conversation identifiers are length-capped and checked against a character allowlist |
 | Body cap | 2 MB by default, sized for one WAV |
-| Response cap | Downstream responses are read under a byte cap rather than buffered whole, so a runaway service cannot exhaust memory |
+| Response cap | Speech and weather responses are read under a byte cap rather than buffered whole, so a runaway service cannot exhaust memory. A model reply has no byte cap; it is consumed as it streams, within the turn's time limit |
 | Circuit breaker | Per downstream service. Counts only retryable failures, opens for a cooldown, then probes with one request |
 | Admission gate | Concurrent turns are capped, and the check happens *before* the session is registered — otherwise refused turns still fill the session table |
 | Session serialization | One turn per session at a time, so a second request for the same conversation cannot interleave |

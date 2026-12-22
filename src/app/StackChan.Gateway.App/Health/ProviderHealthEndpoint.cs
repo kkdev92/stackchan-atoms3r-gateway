@@ -27,21 +27,45 @@ internal static class ProviderHealthEndpoint
 
         private (long Stamp, Probe[] Checks)? _last;
 
-        public Probe[]? Fresh()
+        private Task<Probe[]>? _running;
+
+        public Task<Probe[]> GetAsync(Func<Task<Probe[]>> check)
         {
             lock (_gate)
             {
-                return _last is { } last && Stopwatch.GetElapsedTime(last.Stamp) < CacheFor
-                    ? last.Checks
-                    : null;
+                if (_last is { } last && Stopwatch.GetElapsedTime(last.Stamp) < CacheFor)
+                {
+                    return Task.FromResult(last.Checks);
+                }
+
+                // Join the check that is already running. Otherwise every request that arrives before
+                // the first result would open its own connections.
+                return _running ??= RunAsync(check);
             }
         }
 
-        public void Put(Probe[] checks)
+        private async Task<Probe[]> RunAsync(Func<Task<Probe[]>> check)
         {
-            lock (_gate)
+            // Leave the caller's lock first, so that _running is assigned before it can be cleared.
+            await Task.Yield();
+
+            try
             {
-                _last = (Stopwatch.GetTimestamp(), checks);
+                var checks = await check().ConfigureAwait(false);
+
+                lock (_gate)
+                {
+                    _last = (Stopwatch.GetTimestamp(), checks);
+                }
+
+                return checks;
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    _running = null;
+                }
             }
         }
     }
@@ -93,38 +117,26 @@ internal static class ProviderHealthEndpoint
         return app;
     }
 
-    private static async Task<Probe[]> ProbeAsync(
+    // The request's token ends only its own wait. Other requests may be waiting for the same check, and
+    // each connection attempt has its own time limit.
+    private static Task<Probe[]> ProbeAsync(
         ProbeCache cache,
         string stt,
         string tts,
         string model,
-        CancellationToken cancellationToken)
-    {
-        if (cache.Fresh() is { } recent)
-        {
-            return recent;
-        }
-
-        var checks = await Task.WhenAll(
-            Listening("stt", stt, cancellationToken),
-            Listening("tts", tts, cancellationToken),
-            Listening("model", model, cancellationToken));
-
-        cache.Put(checks);
-
-        return checks;
-    }
+        CancellationToken cancellationToken) =>
+        cache.GetAsync(() => Task.WhenAll(
+                Listening("stt", stt),
+                Listening("tts", tts),
+                Listening("model", model)))
+            .WaitAsync(cancellationToken);
 
     // Return only TCP success and elapsed time, without exposing endpoints or failure details.
-    private static async Task<Probe> Listening(
-        string name,
-        string endpoint,
-        CancellationToken cancellationToken)
+    private static async Task<Probe> Listening(string name, string endpoint)
     {
         var began = Stopwatch.GetTimestamp();
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
 
         try
         {
@@ -135,8 +147,7 @@ internal static class ProviderHealthEndpoint
 
             return new Probe(name, true, Elapsed(began));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException ||
-            !cancellationToken.IsCancellationRequested)
+        catch (Exception)
         {
             return new Probe(name, false, Elapsed(began));
         }

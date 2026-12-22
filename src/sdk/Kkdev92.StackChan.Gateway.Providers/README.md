@@ -8,11 +8,11 @@ handles *how to convert*.
 
 | Type | Role |
 | --- | --- |
-| `WavAudio` | WAV to normalized samples (parse, mix down, resample to 16 kHz) |
+| `WavAudio` | WAV at 4-384 kHz to normalized samples (parse, mix down, resample to 16 kHz) |
 | `WavWriter` | Normalized samples to a WAV with a 44-byte header |
 | `NonSpeechAnnotations` | Strips annotations a recognizer adds, such as `(music)` |
 | `ProviderEndpoint` | Endpoint validation, and how a failure is classified |
-| `ProviderResponse` | Reads a response body under a byte cap instead of buffering it whole |
+| `ProviderResponse` | Reads a response body under a byte cap instead of buffering it whole. Send the request with `HttpCompletionOption.ResponseHeadersRead`; otherwise `HttpClient` buffers the body first |
 | `ProviderCircuitBreaker` | Stops calling a downstream service that keeps failing |
 
 Using the shared audio conversion keeps the wire format consistent with the device contract and

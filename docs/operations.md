@@ -55,7 +55,8 @@ endpoint. A listening service may still fail an actual request, which is why the
 `listening`. Endpoints are omitted because they describe the deployment.
 
 The cache is what bounds the cost. `/health/providers` needs no token, so without it one
-unauthenticated endpoint could be used to make the gateway call outward repeatedly.
+unauthenticated endpoint could be used to make the gateway call outward repeatedly. Requests that
+arrive while a check is running wait for that check instead of starting their own.
 
 ## Metrics
 
