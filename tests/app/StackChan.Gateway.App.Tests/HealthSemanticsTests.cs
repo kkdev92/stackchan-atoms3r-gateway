@@ -128,4 +128,49 @@ public sealed class HealthSemanticsTests
             3,
             $"依存サービスへ {accepted} 件の接続要求が送信された");
     }
+
+    [Fact]
+    public async Task 依存サービス確認は_同時に届いた要求にも_一度の確認で答える()
+    {
+        // Requests that arrive before the first result exists must not each open connections.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var accepted = 0;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+
+        var accepting = AcceptAsync(listener, () => Interlocked.Increment(ref accepted), stop.Token);
+
+        await using var factory = new GatewayFactory
+        {
+            Offline = false,
+            Token = "0123456789abcdef0123456789abcdef",
+            Endpoints = new Dictionary<string, string>
+            {
+                ["stt"] = $"http://127.0.0.1:{port}",
+                ["tts"] = $"http://127.0.0.1:{port}",
+                ["model"] = $"http://127.0.0.1:{port}/v1",
+            },
+        };
+
+        using var client = factory.CreateClient();
+
+        await Task.WhenAll(Enumerable.Range(0, 50).Select(async _ =>
+        {
+            using var response = await client.GetAsync(
+                "/health/providers", TestContext.Current.CancellationToken);
+
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }));
+
+        await stop.CancelAsync();
+        listener.Stop();
+        await accepting;
+
+        Volatile.Read(ref accepted).ShouldBe(
+            3,
+            $"依存サービスへ {accepted} 件の接続要求が送信された");
+    }
 }

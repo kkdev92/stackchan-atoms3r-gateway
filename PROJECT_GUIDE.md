@@ -310,8 +310,9 @@ logger removes query strings. Review logs before sharing them because endpoints,
 exception types, and other deployment details remain visible.
 
 **Untrusted input is bounded** on both sides. From the device: request body (2 MiB by default),
-identifier length and character set, and the utterance cap. From a downstream service: every
-response is read under a byte limit rather than buffered freely, a tool call parsed out of body
+identifier length and character set, and the utterance cap. From a downstream service: speech and
+weather responses are read under a byte limit rather than buffered freely, a model reply is
+consumed as it streams and has to end within the turn's time limit, a tool call parsed out of body
 text is length-capped and count-capped, and a WAV with a malformed chunk length is rejected instead
 of looped over.
 

@@ -55,7 +55,14 @@ public static class WeatherCapabilityServiceCollectionExtensions
         services.AddSingleton<QueryFreeHttpLogger>();
         services.AddHttpClient(
                 WeatherCapability.HttpClientName,
-                http => http.Timeout = Timeout.InfiniteTimeSpan)
+                http =>
+                {
+                    http.Timeout = Timeout.InfiniteTimeSpan;
+
+                    // The response describes the current weather at one place, so 64 KB leaves ample room.
+                    // The default is 2 GB.
+                    http.MaxResponseContentBufferSize = 64 * 1024;
+                })
             .RemoveAllLoggers()
             .AddLogger<QueryFreeHttpLogger>();
 

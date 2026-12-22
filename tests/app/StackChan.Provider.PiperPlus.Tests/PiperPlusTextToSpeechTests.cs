@@ -314,6 +314,62 @@ public sealed class PiperPlusTextToSpeechTests
     }
 
     [Fact]
+    public async Task 上限を超える応答は_残りを受け取らずに打ち切る()
+    {
+        // Rejecting a body only after buffering all of it would not bound memory usage.
+        var body = new ObservedBody(length: 1024 * 1024);
+
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*").Respond(new StreamContent(body));
+
+        using var client = handler.ToHttpClient();
+        var tts = new PiperPlusTextToSpeech(
+            () => client, new PiperPlusOptions { MaxResponseBytes = 4096 });
+
+        await Should.ThrowAsync<ProviderException>(
+            () => tts.SynthesizeAsync("はい。", TestContext.Current.CancellationToken));
+
+        // Allow the one extra read that tells an oversized body from one of exactly the limit.
+        body.BytesRead.ShouldBeLessThanOrEqualTo(4096 + 8192);
+    }
+
+    [Fact]
+    public async Task 応答の途中で接続が切れたら_再試行可能なエラーとして扱う()
+    {
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*").Respond(
+            new StreamContent(new ObservedBody(length: 1024 * 1024, failAt: 2048)));
+
+        using var client = handler.ToHttpClient();
+        var tts = new PiperPlusTextToSpeech(() => client, Options);
+
+        var exception = await Should.ThrowAsync<ProviderException>(
+            () => tts.SynthesizeAsync("はい。", TestContext.Current.CancellationToken));
+
+        exception.Code.ShouldBe(GatewayErrorCode.Unavailable);
+        exception.Retryable.ShouldBeTrue();
+        exception.Message.ShouldBe("speech synthesis failed");
+    }
+
+    [Fact]
+    public async Task 応答音声のサンプルレートが不正なら_再試行不能なエラーとして扱う()
+    {
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*").Respond(new ByteArrayContent(Wav(int.MinValue, 1, 100)));
+
+        using var client = handler.ToHttpClient();
+        var tts = new PiperPlusTextToSpeech(() => client, Options);
+
+        var exception = await Should.ThrowAsync<ProviderException>(
+            () => tts.SynthesizeAsync("はい。", TestContext.Current.CancellationToken));
+
+        exception.Code.ShouldBe(GatewayErrorCode.Unavailable);
+
+        // The same request returns the same header, so a retry cannot help.
+        exception.Retryable.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task 上限以内の応答は_正常に読み取れる()
     {
         using var handler = new MockHttpMessageHandler();
@@ -325,5 +381,28 @@ public sealed class PiperPlusTextToSpeechTests
         var pcm = await tts.SynthesizeAsync("はい。", TestContext.Current.CancellationToken);
 
         pcm.Samples.Length.ShouldBeGreaterThan(0);
+    }
+
+    /// <summary>A response body that records how much was read and can fail partway.</summary>
+    private sealed class ObservedBody(int length, int failAt = int.MaxValue)
+        : MemoryStream(new byte[length])
+    {
+        public long BytesRead { get; private set; }
+
+        // Hide the length, as a body arriving in chunks does.
+        public override bool CanSeek => false;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (BytesRead >= failAt)
+            {
+                throw new IOException("The connection was closed.");
+            }
+
+            var read = base.Read(buffer, offset, count);
+            BytesRead += read;
+
+            return read;
+        }
     }
 }

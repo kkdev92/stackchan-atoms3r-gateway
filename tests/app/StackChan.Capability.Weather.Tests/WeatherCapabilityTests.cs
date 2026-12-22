@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Net;
+using Kkdev92.StackChan.Gateway.Abstractions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using RichardSzalay.MockHttp;
 using Shouldly;
 using Xunit;
@@ -184,6 +187,40 @@ public sealed class WeatherCapabilityTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         answer.ShouldBe(WeatherCapability.Unavailable);
+    }
+
+    [Theory]
+    [InlineData(0, "Tokyoの天気は晴れ、気温は28.3度です。")]
+    [InlineData(128 * 1024, WeatherCapability.Unavailable)]
+    public async Task 登録した_HTTP_クライアントは_大きすぎる応答を受け取らない(
+        int padding, string expected)
+    {
+        // Pad valid JSON with trailing spaces, so that only the size can make a difference.
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*")
+            .Respond("application/json", Body() + new string(' ', padding));
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["StackChan:Weather:ApiKey"] = "test-key",
+            })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddWeatherCapability(configuration);
+        services.AddHttpClient(WeatherCapability.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => handler);
+
+        await using var provider = services.BuildServiceProvider();
+        var capability = provider.GetServices<ICapability>()
+            .OfType<WeatherCapability>()
+            .Single();
+
+        (await capability.GetCurrentWeatherAsync(
+            cancellationToken: TestContext.Current.CancellationToken))
+            .ShouldBe(expected);
     }
 
     [Fact]

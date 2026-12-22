@@ -83,8 +83,12 @@ public sealed class WhisperCppSpeechToText(
 
         try
         {
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+
+            // Return as soon as the headers arrive. By default HttpClient holds the whole body in memory
+            // first, and the limit below would only reject what had already been received.
             using var response = await httpClient()
-                .PostAsync(url, form, timeout)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout)
                 .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
@@ -125,8 +129,9 @@ public sealed class WhisperCppSpeechToText(
         {
             throw ProviderEndpoint.Timeout("speech recognition timed out");
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
+            // A connection lost while the body is being read surfaces as an IOException.
             throw Unavailable("whisper is unreachable", exception);
         }
         catch (JsonException exception)

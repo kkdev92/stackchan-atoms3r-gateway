@@ -93,8 +93,10 @@ public sealed class PiperPlusTextToSpeech(
     {
         try
         {
+            // Return as soon as the headers arrive. By default HttpClient holds the whole body in memory
+            // first, and the limit below would only reject what had already been received.
             using var response = await httpClient()
-                .GetAsync(url, deadline)
+                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, deadline)
                 .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
@@ -125,8 +127,9 @@ public sealed class PiperPlusTextToSpeech(
         {
             throw ProviderEndpoint.Timeout("speech synthesis timed out");
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
+            // A connection lost while the body is being read surfaces as an IOException.
             throw Unavailable("piper is unreachable", exception);
         }
         catch (InvalidDataException exception)

@@ -8,12 +8,19 @@ namespace Kkdev92.StackChan.Gateway.Providers.Audio;
 /// </summary>
 /// <remarks>
 /// Multi-channel input is mixed down to mono, and differing sample rates are converted with linear
-/// interpolation. Input must be uncompressed signed 16-bit PCM.
+/// interpolation. Input must be uncompressed signed 16-bit PCM at 4 kHz to 384 kHz.
 /// </remarks>
 public static class WavAudio
 {
     /// <summary>Represents the output sample rate in hertz.</summary>
     public const int TargetRate = PcmAudio.CanonicalSampleRate;
+
+    // The output holds TargetRate / rate times as many samples as the input, so the lower bound keeps
+    // it to four times the input. A rate near zero would turn megabytes into gigabytes. The upper bound
+    // only has to sit above real speech audio and fit in an int.
+    private const uint MinimumRate = 4_000;
+
+    private const uint MaximumRate = 384_000;
 
     /// <summary>
     /// Reads WAV data and converts it to 16 kHz mono PCM samples.
@@ -21,7 +28,8 @@ public static class WavAudio
     /// <param name="wav">Audio data stored in a RIFF/WAVE container.</param>
     /// <returns>A new array containing signed 16-bit, 16 kHz mono PCM samples.</returns>
     /// <exception cref="InvalidDataException">
-    /// Input is not RIFF/WAVE, lacks a required chunk, or is not signed 16-bit PCM.
+    /// Input is not RIFF/WAVE, lacks a required chunk, is not signed 16-bit PCM, or declares a sample
+    /// rate outside 4 kHz to 384 kHz.
     /// </exception>
     public static short[] ToTargetPcm(ReadOnlySpan<byte> wav)
     {
@@ -66,7 +74,7 @@ public static class WavAudio
             {
                 var format = BinaryPrimitives.ReadUInt16LittleEndian(wav.Slice(body, 2));
                 channels = BinaryPrimitives.ReadUInt16LittleEndian(wav.Slice(body + 2, 2));
-                rate = (int)BinaryPrimitives.ReadUInt32LittleEndian(wav.Slice(body + 4, 4));
+                var declaredRate = BinaryPrimitives.ReadUInt32LittleEndian(wav.Slice(body + 4, 4));
                 bits = BinaryPrimitives.ReadUInt16LittleEndian(wav.Slice(body + 14, 2));
 
                 if (format != 1 || bits != 16)
@@ -74,6 +82,14 @@ public static class WavAudio
                     throw new InvalidDataException(
                         $"The input is not signed 16-bit PCM (format={format}, bits={bits}).");
                 }
+
+                if (declaredRate is < MinimumRate or > MaximumRate)
+                {
+                    throw new InvalidDataException(
+                        $"The sample rate is outside {MinimumRate}-{MaximumRate} Hz (rate={declaredRate}).");
+                }
+
+                rate = (int)declaredRate;
             }
             else if (id.SequenceEqual("data"u8))
             {

@@ -4,9 +4,16 @@ namespace Kkdev92.StackChan.Gateway.Providers.Http;
 /// Reads provider HTTP responses while enforcing a byte limit.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The limit is based on bytes actually read rather than trusting <c>Content-Length</c>, so it also
 /// applies to chunked responses and incorrect length headers. The internal buffer may hold at most
 /// one additional read while detecting that the limit was exceeded.
+/// </para>
+/// <para>
+/// Send the request with <see cref="HttpCompletionOption.ResponseHeadersRead"/>. By default
+/// <see cref="HttpClient"/> receives the whole body before it returns the response, so the limit
+/// would reject an oversized body without having kept it out of memory.
+/// </para>
 /// </remarks>
 public static class ProviderResponse
 {

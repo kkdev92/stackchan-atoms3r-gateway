@@ -85,6 +85,31 @@ public sealed class WavAudioTests
         Should.Throw<InvalidDataException>(() => WavAudio.ToTargetPcm(headerOnly));
     }
 
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(1u)]
+    [InlineData(3_999u)]
+    [InlineData(384_001u)]
+    // A value that becomes negative when converted to int.
+    [InlineData(0x80000000u)]
+    [InlineData(0xFFFFFFFFu)]
+    public void 音声として扱えないサンプルレートは_InvalidDataException_として扱う(uint rate)
+    {
+        // The output is the input times 16000 / rate, so a rate near zero turns megabytes into gigabytes.
+        Should.Throw<InvalidDataException>(
+            () => WavAudio.ToTargetPcm(Wav(unchecked((int)rate), 1, new short[64])));
+    }
+
+    [Theory]
+    [InlineData(4_000, 256)]
+    [InlineData(8_000, 128)]
+    [InlineData(48_000, 21)]
+    [InlineData(384_000, 2)]
+    public void 受け入れる範囲のサンプルレートは_16kHz_へ変換する(int rate, int expected)
+    {
+        WavAudio.ToTargetPcm(Wav(rate, 1, new short[64])).Length.ShouldBe(expected);
+    }
+
     [Fact]
     public void 書き出した_WAV_を読み直すと_元のサンプルへ戻る()
     {
