@@ -137,12 +137,6 @@ public sealed class HealthSemanticsTests
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
 
-        var accepted = 0;
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
-            TestContext.Current.CancellationToken);
-
-        var accepting = AcceptAsync(listener, () => Interlocked.Increment(ref accepted), stop.Token);
-
         await using var factory = new GatewayFactory
         {
             Offline = false,
@@ -165,12 +159,27 @@ public sealed class HealthSemanticsTests
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
         }));
 
-        await stop.CancelAsync();
-        listener.Stop();
-        await accepting;
+        // A connection is established before the listener takes it. Open one more and take them in
+        // order until it arrives, so that every connection of the checks has been counted.
+        using var last = new TcpClient(AddressFamily.InterNetwork);
+        await last.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
 
-        Volatile.Read(ref accepted).ShouldBe(
+        var connections = 0;
+
+        while (true)
+        {
+            using var taken = await listener.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+
+            if (Equals(taken.Client.RemoteEndPoint, last.Client.LocalEndPoint))
+            {
+                break;
+            }
+
+            connections++;
+        }
+
+        connections.ShouldBe(
             3,
-            $"依存サービスへ {accepted} 件の接続要求が送信された");
+            $"依存サービスへ {connections} 件の接続要求が送信された");
     }
 }
