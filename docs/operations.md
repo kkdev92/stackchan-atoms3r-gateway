@@ -1,26 +1,43 @@
 # Operations
 
-Running a gateway, watching it, and narrowing down a failure. Settings themselves are in
-[`configuration.md`](configuration.md).
+[StackChan Gateway](../README.md) · [All guides](README.md) · [Configuration](configuration.md)
 
 ## Starting it
 
-```bash
-# Fixed responses over the LAN. The token must match the device configuration.
-pwsh eng/start-gateway.ps1 -Offline -Token <32-char-token>
+For a local simulation, follow the [loopback quick start](../README.md#quick-start).
+The steps below connect a physical device. First build the SDK and reference
+host with `pwsh eng/build-all.ps1`. Stop any simulator-only host on this port.
 
-# Real services. A token is mandatory.
-pwsh eng/start-gateway.ps1 -Token <32-char-token>
+The firmware sends its token and audio over plain HTTP. Use a trusted private
+network. The script defaults to listening on all IPv4 interfaces. In PowerShell
+7.1 or later, specify the computer's reachable LAN address explicitly and enter
+the device token at the masked prompt. Keep the token out of command arguments.
+
+```powershell
+$lanIp = Read-Host 'Gateway computer LAN IPv4 address'
+if ([string]::IsNullOrWhiteSpace($lanIp)) { throw 'Supply a LAN address' }
+$listenUrl = "http://${lanIp}:8787"
+$env:StackChan__Atoms3R__Token = Read-Host 'Device token' -MaskInput
+if ($env:StackChan__Atoms3R__Token.Length -ne 32) { throw 'Expected 32 characters' }
+pwsh eng/start-gateway.ps1 -Offline -Urls $listenUrl
 ```
 
-Bring a device up in fixed-response mode first. This checks the device-to-gateway connection
-without starting the recognizer, model, or synthesizer.
+Set [`gateway.configure`](https://github.com/kkdev92/stackchan-atoms3r/blob/main/docs/api/device-interface.md#gatewayconfigure)
+to this base URL with no trailing slash. Press the device button once and wait.
+After one second, the device records three seconds of audio and sends it to the
+gateway. Nothing on its display marks the recording.
+With the default offline settings, expect two confirmation tones.
 
-Startup refuses to continue in two cases, and says which:
+For speech, configure and start the [providers](configuration.md). Stop the
+offline host with Ctrl+C. Reuse the address and token in the same session.
 
-- A token is required (not fixed-response mode) and none is set
-- No token *and* a non-loopback listen address. `StackChan:Security:AllowUnauthenticatedLan=true`
-  is the only way through
+```powershell
+pwsh eng/start-gateway.ps1 -Urls $listenUrl
+```
+
+The reference host requires a token for live providers. In offline mode,
+a tokenless listener outside loopback is rejected by default. Close the
+PowerShell window after stopping the gateway to clear the session token.
 
 ## The startup dump
 
@@ -64,8 +81,10 @@ The SDK defines six instruments on a BCL `Meter` named `StackChan.Gateway`, plus
 `ActivitySource`. It has no OpenTelemetry package dependency, and `dotnet-counters` can read the
 `Meter` directly.
 
-```bash
-dotnet-counters monitor --process-id <pid> --counters StackChan.Gateway
+```powershell
+dotnet tool restore
+$gatewayPid = Read-Host 'Gateway process ID'
+dotnet tool run dotnet-counters monitor --process-id $gatewayPid --counters StackChan.Gateway
 ```
 
 |  |  |
@@ -114,26 +133,35 @@ Work down this list. Each step removes something from the picture.
 
 | Symptom | Next step |
 | --- | --- |
-| The robot says nothing at all | Try fixed-response mode. If it speaks, investigate the configured downstream providers |
-| Fixed-response mode is also silent | Run `device-sim --scenario single`. If that passes, check the device token, gateway URL, and network path between the device and gateway |
+| The robot says nothing at all | Try fixed-response mode. If you hear the confirmation tones, investigate the configured downstream providers |
+| Fixed-response mode is also silent | Run the [single-turn simulation](../README.md#quick-start). If that passes, check the device token, gateway URL, and network path between the device and gateway |
 | The robot speaks unexpected words | Inspect the recognizer output. Logs carry its length, not its text, so run the recognizer directly with the same audio |
 | It worked and then stopped | `/health/providers`, then `stackchan.provider.breaker.opened`. A breaker that opened is refusing calls for its cooldown |
 | Long silence before it speaks | Compare `stackchan.turn.first_audio` with `stackchan.provider.duration[model]`. If they track each other, model latency is likely the largest component |
 | A request is refused and it is unclear why | Check the startup configuration log for effective limits and environment-variable overrides |
-| Refusals with no explanation | `device-sim --scenario reject` reproduces all eight, each with its expected status and message |
+| Refusals with no explanation | The simulator’s `--scenario reject` option reproduces all eight, each with its expected status and message |
 
-`device-sim` needs a running gateway:
+After the [loopback quick start](../README.md#quick-start), run the following
+in the simulator window while the host is still running. The simulator reads
+`STACKCHAN_DEVICE_TOKEN` and defaults to `http://127.0.0.1:8787`. For a host
+listening only on a LAN address, append `--gateway` and that base URL to each
+command, and use the matching device token.
 
 ```powershell
-$env:STACKCHAN_DEVICE_TOKEN = '<same-32-char-token>'
 dotnet run --project tools/device-sim -- --scenario all
+```
+
+To save a reply, use a new filename in a private directory. The following
+command writes the received WAV to disk. The gateway itself does not persist
+recordings. Only run the example against live providers if you intend to send
+the text to them.
+
+```powershell
 dotnet run --project tools/device-sim -- --text hello --save reply.wav
 ```
 
-`--text` skips recognition and sends the utterance directly, allowing the model and synthesizer
-to be checked without a microphone. Use text supported by the configured model and voice.
-
-`--save` writes the returned audio to disk. The gateway itself does not persist recordings.
+`--text` skips recognition. Offline mode still returns tones. With live
+providers, use text supported by the configured model and voice.
 
 ## What the simulator cannot tell you
 

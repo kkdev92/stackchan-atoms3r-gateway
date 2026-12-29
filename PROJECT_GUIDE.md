@@ -1,6 +1,8 @@
 # StackChan ATOMS3R Gateway project guide
 
-Start here before taking action in this project. Read the section for your task: [reporting a problem](#reporting-a-problem), [verifying a change](#verifying-a-change), [development instructions](#development-instructions), or [security and private reports](#security-and-private-reports). Consult this guide again if your task changes.
+Before taking action, read the section for your task. Return here if the task changes.
+
+[Report a problem](#reporting-a-problem) · [Develop](#development-instructions) · [Verify a change](#verifying-a-change) · [Edit documentation](#editing-documentation) · [Report privately](#security-and-private-reports)
 
 ## Reporting a problem
 
@@ -34,6 +36,12 @@ dotnet format src/app/StackChan.Gateway.App.slnx --verify-no-changes --no-restor
 ```
 
 See the [shared contribution guidelines](https://github.com/kkdev92/.github/blob/main/CONTRIBUTING.md) for the two pull request options.
+
+## Editing documentation
+
+Distinguish fixed-response tones from speech synthesized by live providers. Document simulator checks separately from physical device checks. Keep the [SDK guide](docs/sdk.md) aligned with the package descriptions.
+
+Keep the first working example in the README easy to find. Put detailed settings, edge cases and diagnostics in the relevant guide. When a page moves, check links from package descriptions and other guides as well as the README.
 
 ## Development instructions
 
@@ -118,20 +126,13 @@ Step 3 verifies the package contents. A project reference resolves what the comp
 while a package reference resolves what was actually packed. A type left `internal`, a dependency
 missing from the `.nuspec`, or a project that does not pack can pass step 1 but fail step 3.
 
-Additional checks, all of which CI also runs:
+For restore and formatting, follow [Verifying a change](#verifying-a-change).
+Check version consistency with `pwsh eng/check-version.ps1`.
 
-```bash
-dotnet format src/sdk/StackChan.Gateway.Sdk.slnx --verify-no-changes --no-restore
-dotnet restore src/sdk/StackChan.Gateway.Sdk.slnx --locked-mode
-pwsh eng/check-version.ps1
-dotnet run --project tools/device-sim -- --scenario all
-```
-
-`device-sim` needs a gateway to talk to. Start one with no downstream services first:
-
-```bash
-pwsh eng/start-gateway.ps1 -Offline -Token <32-char-token>
-```
+For manual integration checks, start the [offline loopback host](README.md#quick-start).
+In the simulator window, confirm that a single turn succeeds, then run the
+[remaining simulator scenarios](docs/operations.md#narrowing-down-a-failure).
+The simulator needs a running gateway. These scenarios are separate from the CI build.
 
 ## Design requirements
 

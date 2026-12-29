@@ -1,23 +1,10 @@
 # Documentation
 
-```mermaid
-flowchart TD
-    A["architecture.md<br/><i>why the packages are shaped this way</i>"]
-    C["configuration.md<br/><i>every setting and its default</i>"]
-    O["operations.md<br/><i>running it, and narrowing down a failure</i>"]
-    W["the firmware repository<br/><i>the wire contract itself</i>"]
-
-    A --> C
-    C --> O
-    A --> W
-
-    classDef here fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
-    classDef away fill:#f1f5f9,stroke:#475569,color:#0f172a
-    class A,C,O here
-    class W away
-```
+[StackChan Gateway](../README.md) · [Quick start](../README.md#quick-start)
 
 ## Where to start
+
+**Without a device.** [Run a simulated turn](../README.md#quick-start). [Build a host](sdk.md) or [review deployment constraints](compatibility.md) next.
 
 **Getting a robot talking.** The [README](../README.md#quick-start) Quick Start, then
 [`configuration.md`](configuration.md) for the endpoints, then [`operations.md`](operations.md)
@@ -40,13 +27,15 @@ those requirements exist.
 
 **Writing custom firmware.** The authoritative wire contract is maintained in
 [stackchan-atoms3r](https://github.com/kkdev92/stackchan-atoms3r/blob/main/docs/api/device-interface.md),
-and `tools/device-sim --scenario reject` is the executable form of how a malformed request is
-refused.
+and the [simulator](operations.md#narrowing-down-a-failure) lets you check malformed requests
+with `dotnet run --project tools/device-sim -- --scenario reject`.
 
 ## Scope of each document
 
 | Document | Owns | Does not cover |
 |---|---|---|
+| [`sdk.md`](sdk.md) | Package selection, host registration and examples | Deploying the reference app |
+| [`compatibility.md`](compatibility.md) | Supported devices, requirements and deployment limits | Provider settings |
 | [`architecture.md`](architecture.md) | Package boundaries, the enforced rules, turn flow, the local-model layers, defenses, tests | How to set any specific value |
 | [`configuration.md`](configuration.md) | Every setting, its default, and why the default is what it is | What to do when a downstream service is down |
 | [`operations.md`](operations.md) | Starting it, health endpoints, metrics, deployment constraints, narrowing down a failure | Why the design is what it is |
