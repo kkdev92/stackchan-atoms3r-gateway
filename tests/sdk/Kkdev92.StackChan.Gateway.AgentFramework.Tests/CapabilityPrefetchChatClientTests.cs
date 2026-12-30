@@ -1,5 +1,11 @@
+using System.ClientModel;
+using System.ClientModel.Primitives;
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Kkdev92.StackChan.Gateway.AgentFramework.Models;
 using Microsoft.Extensions.AI;
+using OpenAI;
 using Shouldly;
 using Xunit;
 
@@ -38,6 +44,69 @@ public sealed class CapabilityPrefetchChatClientTests
 
         // Remove the prefetched tool so the model cannot invoke it again.
         fake.Options[0]!.ToolMode.ShouldBeOfType<NoneChatToolMode>();
+    }
+
+    [Fact]
+    public async Task 事前実行した呼び出しに_設定した文を添える()
+    {
+        using var fake = new FakeChatClient();
+        using var client = new CapabilityPrefetchChatClient(fake, Triggers, callText: "確認します。");
+
+        var options = new ChatOptions
+        {
+            Tools = [AIFunctionFactory.Create(() => Answer, "get_current_time")],
+        };
+
+        await DrainAsync(client, options, "いま何時ですか");
+
+        // Keep the text and the call in one message, and leave the result as it is.
+        var call = fake.Seen[0][^2];
+        call.Role.ShouldBe(ChatRole.Assistant);
+        call.Text.ShouldBe("確認します。");
+        call.Contents.OfType<FunctionCallContent>().ShouldHaveSingleItem()
+            .Name.ShouldBe("get_current_time");
+        Results(fake.Seen[0]).ShouldHaveSingleItem().ShouldBe(Answer);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData(" ", null)]
+    [InlineData("確認します。", "確認します。")]
+    public async Task 添えた文は_要求の_content_として送る(string? callText, string? expected)
+    {
+        // Check the request itself, because the chat template of a local model prints missing
+        // content as "None". Without a configured text, the request stays as it was.
+        using var endpoint = new RecordingEndpoint();
+        using var http = new HttpClient(endpoint);
+
+        var openAi = new OpenAIClient(
+            new ApiKeyCredential("not-used"),
+            new OpenAIClientOptions
+            {
+                Endpoint = new Uri("http://localhost/v1"),
+                Transport = new HttpClientPipelineTransport(http),
+            });
+
+        using var client = new CapabilityPrefetchChatClient(
+            openAi.GetChatClient("model").AsIChatClient(), Triggers, callText: callText);
+
+        var options = new ChatOptions
+        {
+            Tools = [AIFunctionFactory.Create(() => Answer, "get_current_time")],
+        };
+
+        await DrainAsync(client, options, "いま何時ですか");
+
+        using var request = JsonDocument.Parse(endpoint.Request);
+        var call = request.RootElement.GetProperty("messages")[1];
+
+        call.GetProperty("role").GetString().ShouldBe("assistant");
+        call.GetProperty("tool_calls")[0].GetProperty("function").GetProperty("name").GetString()
+            .ShouldBe("get_current_time");
+
+        var content = call.TryGetProperty("content", out var value) ? value.GetString() : null;
+        content.ShouldBe(expected);
     }
 
     [Fact]
@@ -218,6 +287,28 @@ public sealed class CapabilityPrefetchChatClientTests
         await DrainAsync(client, options, "いま何時ですか");
 
         fake.Seen[0].Count.ShouldBe(1);
+    }
+
+    /// <summary>Endpoint that records the request body and answers with a short stream.</summary>
+    private sealed class RecordingEndpoint : HttpMessageHandler
+    {
+        public string Request { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Request = await request.Content!.ReadAsStringAsync(cancellationToken);
+
+            const string Chunk =
+                """{"id":"1","object":"chat.completion.chunk","created":1,"model":"model","choices":[{"index":0,"delta":{"role":"assistant","content":"はい。"},"finish_reason":"stop"}]}""";
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    $"data: {Chunk}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream"),
+            };
+        }
     }
 
     /// <summary>Returns the tool result passed to the model.</summary>

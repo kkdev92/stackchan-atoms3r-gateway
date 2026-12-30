@@ -11,7 +11,8 @@ It also includes compatibility layers for behaviors commonly seen with small loc
 - Tool calls that come back as body text are parsed into structured calls
 - When an utterance hits a trigger word, the capability runs ahead of time and
   the result is handed to the model - small models often will not pick a tool
-  under `tool_choice: auto`
+  under `tool_choice: auto`. Set `PrefetchedCallText` to a short sentence in the
+  language of the conversation if the model answers such a request with `None`
 - Optional parameters whose type arrives as an array are collapsed, because some
   endpoints reject a type array
 

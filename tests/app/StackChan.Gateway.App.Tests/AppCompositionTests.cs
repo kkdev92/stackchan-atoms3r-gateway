@@ -45,6 +45,18 @@ public sealed class AppCompositionTests
         options.Instructions.ShouldStartWith("あなたは小型会話ロボット「スタックちゃん」です。");
     }
 
+    [Fact]
+    public async Task 事前実行に添える文を_App_の設定から渡す()
+    {
+        // The SDK default is empty because it has no language. The app speaks Japanese by default.
+        new AgentFrameworkOptions().PrefetchedCallText.ShouldBeEmpty();
+
+        await using var factory = new GatewayFactory { Offline = false, Token = new string('t', 32) };
+
+        factory.Services.GetRequiredService<IOptions<AgentFrameworkOptions>>().Value
+            .PrefetchedCallText.ShouldBe("確認します。");
+    }
+
     /// <summary>Returns the repository root directory.</summary>
     /// <remarks>
     /// The search uses <c>Directory.Packages.props</c>, which exists only at the root. Solution files

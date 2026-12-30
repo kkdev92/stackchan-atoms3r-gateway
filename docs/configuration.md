@@ -81,6 +81,7 @@ It is resampled to 16 kHz mono before it reaches the runtime.
 | `Name` | `StackChan` | Agent name |
 | `MaxOutputTokens` | `512` | One generation |
 | `MaxHistoryMessages` | `10` | Maximum chat messages sent from a session's history. Older messages are removed before each generation |
+| `PrefetchedCallText` | `確認します。` | Text sent to the model together with a capability call that a trigger word started. It is not spoken. Without it, a small local model may answer with the single word `None`. The SDK default is empty; use the language of the conversation |
 | `Instructions` | *(empty)* | System prompt. The SDK has no language or persona default; the reference host supplies its own, and startup fails if the value is empty |
 | `MaxSessions` | `128` | Conversation histories kept |
 | `SessionIdleTimeoutMinutes` | `120` | Idle before a history is dropped |

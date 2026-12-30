@@ -199,6 +199,29 @@ public sealed class AgentFrameworkAgentTests
     }
 
     [Fact]
+    public async Task 事前実行に添えた文は_話さず_履歴にも残さない()
+    {
+        var model = new FakeChatClient();
+        var agent = new AgentFrameworkAgent(
+            new AgentFrameworkOptions
+            {
+                Endpoint = Options.Endpoint,
+                Model = Options.Model,
+                PrefetchedCallText = "確認します。",
+            },
+            [new TriggeredCapability()],
+            _ => model);
+
+        var spoken = await Collect(agent, Request("atoms3r-1", "いま何時ですか"));
+        await Collect(agent, Request("atoms3r-1", "ありがとう"));
+
+        // Only the request that carries the prefetched call contains the text.
+        model.Seen[0].ShouldContain(message => message.Text == "確認します。");
+        model.Seen[1].ShouldAllBe(message => message.Text != "確認します。");
+        string.Concat(spoken).ShouldBe("[neutral]はい。");
+    }
+
+    [Fact]
     public async Task モデルへ接続できない場合は_unavailable_エラーへ変換する()
     {
         var agent = new AgentFrameworkAgent(
@@ -284,6 +307,14 @@ public sealed class AgentFrameworkAgentTests
     private sealed class ProbeCapability : ICapability
     {
         [CapabilityAction("get_current_time", "現在の日付と時刻を取得します。")]
+        public string GetCurrentTime() => "2026年8月22日 土曜日 12時00分";
+    }
+
+    /// <summary>A read-only capability that runs before the model when the utterance names it.</summary>
+    private sealed class TriggeredCapability : ICapability
+    {
+        [CapabilityAction(
+            "get_current_time", "現在の日付と時刻を取得します。", Triggers = ["何時"], IsReadOnly = true)]
         public string GetCurrentTime() => "2026年8月22日 土曜日 12時00分";
     }
 
