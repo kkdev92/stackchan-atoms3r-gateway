@@ -147,7 +147,10 @@ public sealed class AgentFrameworkAgent : IAgent
         // layer outside this client, so prefetch belongs inside that layer.
         var chatClient = capabilities.Triggers.Count > 0
             ? new CapabilityPrefetchChatClient(
-                chatClientFactory(options), capabilities.Triggers, options.OnPrefetchFailed)
+                chatClientFactory(options),
+                capabilities.Triggers,
+                options.OnPrefetchFailed,
+                options.PrefetchedCallText)
             : chatClientFactory(options);
 
         return new ChatClientAgent(chatClient, new ChatClientAgentOptions

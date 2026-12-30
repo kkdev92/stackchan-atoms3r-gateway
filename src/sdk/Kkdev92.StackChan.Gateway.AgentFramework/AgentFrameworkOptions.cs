@@ -34,6 +34,22 @@ public sealed class AgentFrameworkOptions
     /// </remarks>
     public int MaxHistoryMessages { get; set; } = 10;
 
+    /// <summary>Gets or sets a short text that goes to the model together with a prefetched capability call.</summary>
+    /// <remarks>
+    /// <para>
+    /// A prefetched call is an assistant message that has no text of its own. The chat template of
+    /// some local models prints missing text as the word <c>None</c>, and a small model may repeat
+    /// that word as its whole answer. A sentence such as "Let me check." in the language of the
+    /// conversation avoids this.
+    /// </para>
+    /// <para>
+    /// The text is only part of that request. It is not spoken, and it does not enter the history.
+    /// The default is empty, which sends the call without text, because the SDK does not prescribe a
+    /// language.
+    /// </para>
+    /// </remarks>
+    public string PrefetchedCallText { get; set; } = "";
+
     /// <summary>Gets or sets the system instructions passed to the agent.</summary>
     /// <remarks>
     /// The SDK does not provide default instructions because it does not prescribe a language or

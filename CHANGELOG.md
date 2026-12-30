@@ -13,6 +13,13 @@ changes something on this side.
 
 ## [Unreleased]
 
+### Added
+
+- AgentFramework can send a short text with a tool call that a trigger word started
+  (`AgentFrameworkOptions.PrefetchedCallText`, `StackChan:Agent:PrefetchedCallText`). The call has
+  no text of its own, and a small local model could answer with the single word `None`. The option
+  is empty by default, which sends the call as before. The reference host sets a Japanese sentence.
+
 ### Fixed
 
 - In the reference host, `get_current_time` returns the date and the time as two sentences instead

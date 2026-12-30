@@ -33,16 +33,20 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
 
     private readonly Action<string, Exception>? _onFailed;
 
+    private readonly string? _callText;
+
     public CapabilityPrefetchChatClient(
         IChatClient innerClient,
         IReadOnlyDictionary<string, IReadOnlyList<string>> triggers,
-        Action<string, Exception>? onFailed = null)
+        Action<string, Exception>? onFailed = null,
+        string? callText = null)
         : base(innerClient)
     {
         ArgumentNullException.ThrowIfNull(triggers);
 
         _triggers = triggers;
         _onFailed = onFailed;
+        _callText = callText;
     }
 
     /// <inheritdoc />
@@ -138,8 +142,7 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
 
         var prepared = new List<ChatMessage>(list.Count + 2);
         prepared.AddRange(list);
-        prepared.Add(new ChatMessage(
-            ChatRole.Assistant, [new FunctionCallContent(callId, representative!)]));
+        prepared.Add(new ChatMessage(ChatRole.Assistant, Call(callId, representative!)));
         prepared.Add(new ChatMessage(
             ChatRole.Tool, [new FunctionResultContent(callId, Combine(results))]));
 
@@ -148,6 +151,15 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
         adjusted.ToolMode = ChatToolMode.None;
 
         return (prepared, adjusted);
+    }
+
+    // A call without text can reach a local model as the word "None", because its chat template
+    // prints the missing text. A configured sentence takes that place.
+    private List<AIContent> Call(string callId, string name)
+    {
+        var call = new FunctionCallContent(callId, name);
+
+        return string.IsNullOrWhiteSpace(_callText) ? [call] : [new TextContent(_callText), call];
     }
 
     // Separate results as complete sentences on new lines. Avoid symbols such as slashes because a

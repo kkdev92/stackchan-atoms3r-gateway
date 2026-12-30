@@ -86,6 +86,7 @@ internal static class StartupReport
             ("ApiKey", Secret(agent.ApiKey)),
             ("MaxOutputTokens", agent.MaxOutputTokens),
             ("MaxHistoryMessages", agent.MaxHistoryMessages),
+            ("PrefetchedCallText", agent.PrefetchedCallText),
             ("MaxSessions", agent.MaxSessions),
             ("SessionIdleTimeoutMinutes", agent.SessionIdleTimeoutMinutes),
             // Record only the instruction length, which confirms binding without exposing content.
