@@ -1,5 +1,6 @@
 using System.ClientModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Kkdev92.StackChan.Gateway.Abstractions;
 using Kkdev92.StackChan.Gateway.AgentFramework.Models;
 using Kkdev92.StackChan.Gateway.AgentFramework.Sessions;
@@ -189,11 +190,16 @@ public sealed class AgentFrameworkAgent : IAgent
         TimeoutException => new ProviderException(
             GatewayErrorCode.Timeout, "the model did not answer in time", retryable: true, exception),
 
-        HttpRequestException => new ProviderException(
+        // Status 0 means that no response arrived. A connection lost while the response is being read
+        // surfaces as an IOException.
+        ClientResultException { Status: 0 } or HttpRequestException or IOException => new ProviderException(
             GatewayErrorCode.Unavailable, "the model is unreachable", retryable: true, exception),
 
         ClientResultException => new ProviderException(
             GatewayErrorCode.Unavailable, "the model refused the request", retryable: true, exception),
+
+        JsonException => new ProviderException(
+            GatewayErrorCode.Unavailable, "the model returned a malformed answer", retryable: true, exception),
 
         _ => new ProviderException(
             GatewayErrorCode.Internal, "unexpected gateway error", retryable: false, exception),

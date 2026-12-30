@@ -512,6 +512,21 @@ public sealed class ConverseWireTests
         host.Runtime.Requests.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task WAVに_1_サンプル分の音声もなければ_400_を返す(int bytes)
+    {
+        await using var host = await ProtocolHost.StartAsync();
+
+        using var response = await host.Client.SendAsync(
+            DeviceRequest.Speech(wav: WavFactory.Wav(new byte[bytes], 16000, 1)),
+            TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        host.Runtime.Requests.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task JSONの発話テキストを_ターン要求へ引き渡す()
     {

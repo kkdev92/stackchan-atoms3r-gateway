@@ -77,7 +77,7 @@ It is resampled to 16 kHz mono before it reaches the runtime.
 | --- | --- | --- |
 | `Endpoint` | `http://127.0.0.1:5273/v1` | OpenAI-compatible endpoint |
 | `Model` | `Phi-4-mini-instruct-generic-cpu:5` | Model id as the endpoint publishes it. `GET {Endpoint}/models` lists them |
-| `ApiKey` | `local` | A placeholder for a local endpoint |
+| `ApiKey` | `local` | A placeholder for a local endpoint. An empty value stops the gateway at startup |
 | `Name` | `StackChan` | Agent name |
 | `MaxOutputTokens` | `512` | One generation |
 | `MaxHistoryMessages` | `10` | Maximum chat messages sent from a session's history. Older messages are removed before each generation |
