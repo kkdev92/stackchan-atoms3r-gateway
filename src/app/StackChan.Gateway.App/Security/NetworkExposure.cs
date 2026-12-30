@@ -19,6 +19,35 @@ internal static class NetworkExposure
     /// <summary>The configuration key that specifies ASP.NET Core listeners.</summary>
     public const string UrlsKey = "urls";
 
+    /// <summary>Returns the listener URLs that ASP.NET Core takes from the configuration.</summary>
+    /// <remarks>
+    /// An endpoint in the <c>Kestrel</c> section replaces <see cref="UrlsKey"/>. The port settings apply
+    /// only when neither is present, and listen on every interface.
+    /// </remarks>
+    /// <param name="configuration">The application configuration.</param>
+    /// <returns>Semicolon-delimited listener URLs, or <see langword="null"/> for the default listener.</returns>
+    public static string? ListenerUrls(IConfiguration configuration)
+    {
+        var endpoints = configuration.GetSection("Kestrel:Endpoints").GetChildren().ToList();
+
+        if (endpoints.Count > 0)
+        {
+            return string.Join(';', endpoints.Select(endpoint => endpoint["Url"]));
+        }
+
+        if (configuration[UrlsKey] is { Length: > 0 } urls)
+        {
+            return urls;
+        }
+
+        var ports = new[] { configuration["http_ports"], configuration["https_ports"] }
+            .Where(port => !string.IsNullOrWhiteSpace(port))
+            .Select(port => $"http://*:{port}")
+            .ToList();
+
+        return ports.Count > 0 ? string.Join(';', ports) : null;
+    }
+
     /// <summary>Returns a warning when the configuration exposes the gateway to a LAN without authentication.</summary>
     /// <param name="urls">Semicolon-delimited listener URLs.</param>
     /// <param name="hasToken">Whether an authentication token is configured.</param>
@@ -39,7 +68,8 @@ internal static class NetworkExposure
 
             Choose one of the following options:
               1. Set a 32-character token in the StackChan__Atoms3R__Token environment variable.
-              2. Change "Urls" in appsettings.json to http://127.0.0.1:8787.
+              2. Change the listener in appsettings.json ("Urls", or "Kestrel" if it defines
+                 endpoints) to http://127.0.0.1:8787.
               3. Set {1} to true only in an isolated test environment.
             """,
             urls,
