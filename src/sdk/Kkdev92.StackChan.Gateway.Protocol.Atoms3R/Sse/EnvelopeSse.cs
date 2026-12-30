@@ -104,6 +104,7 @@ public sealed class EnvelopeSse : IAsyncDisposable
     /// <remarks>
     /// The default JSON encoder escapes non-ASCII text and characters such as <c>+</c>. Firmware
     /// consumes these strings without unescaping them, so escaping would corrupt text and Base64 audio.
+    /// The characters that this encoder still escapes are restored by <see cref="JsonUnicodeEscapes"/>.
     /// </remarks>
     private static readonly JsonWriterOptions WriterOptions = new()
     {
@@ -129,6 +130,8 @@ public sealed class EnvelopeSse : IAsyncDisposable
             json.WriteEndObject();
         }
 
+        // Measure the size below as the device receives it, after the escapes have become shorter.
+        buffer.SetLength(JsonUnicodeEscapes.Decode(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
         buffer.Write("\n\n"u8);
 
         var frame = buffer.ToArray();
