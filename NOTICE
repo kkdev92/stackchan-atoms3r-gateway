@@ -22,9 +22,7 @@ Microsoft.Agents.AI, Microsoft.Agents.AI.OpenAI
     https://github.com/microsoft/agent-framework
 
 Microsoft.Extensions.AI
-Microsoft.Extensions.DependencyInjection.Abstractions
 Microsoft.Extensions.Hosting.Abstractions
-Microsoft.Extensions.Http
 Microsoft.Extensions.Logging.Abstractions
 Microsoft.Extensions.Options.ConfigurationExtensions
     Copyright (c) .NET Foundation and Contributors
