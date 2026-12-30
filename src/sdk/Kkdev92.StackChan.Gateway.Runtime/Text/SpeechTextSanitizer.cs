@@ -27,7 +27,7 @@ public sealed class SpeechTextSanitizer
         /// <summary>Removes content through the closing tag.</summary>
         StartThinkBlock,
 
-        /// <summary>Removes content through the next whitespace character.</summary>
+        /// <summary>Removes content through the last character of the URL.</summary>
         StartUrl,
     }
 
@@ -136,16 +136,16 @@ public sealed class SpeechTextSanitizer
 
             if (_insideUrl)
             {
-                var space = IndexOfWhiteSpace(buffer, index);
+                var end = IndexOfUrlEnd(buffer, index);
 
-                if (space < 0)
+                if (end < 0)
                 {
                     // Do not retain URL text between fragments; carry only the in-URL state forward.
                     return buffer.Length;
                 }
 
                 _insideUrl = false;
-                index = space;
+                index = end;
                 continue;
             }
 
@@ -170,7 +170,6 @@ public sealed class SpeechTextSanitizer
                     break;
 
                 case PatternKind.StartUrl:
-                    // Do not speak URLs; remove content through the next whitespace character.
                     _insideUrl = true;
                     break;
 
@@ -209,11 +208,16 @@ public sealed class SpeechTextSanitizer
         return best;
     }
 
-    private static int IndexOfWhiteSpace(string buffer, int start)
+    /// <summary>Returns the position of the first character that cannot be part of a URL.</summary>
+    /// <remarks>
+    /// A URL consists of printable ASCII characters. Japanese continues right after one without a
+    /// space, so removing text through the next space would also remove the rest of the reply.
+    /// </remarks>
+    private static int IndexOfUrlEnd(string buffer, int start)
     {
         for (var i = start; i < buffer.Length; i++)
         {
-            if (char.IsWhiteSpace(buffer[i]))
+            if (!char.IsBetween(buffer[i], '!', '~'))
             {
                 return i;
             }

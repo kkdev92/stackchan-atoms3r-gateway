@@ -112,6 +112,22 @@ public sealed class SpeechTextSanitizerTests
     }
 
     [Theory]
+    [InlineData("詳しくはhttps://example.com/aです。次の文です。", "詳しくはです。次の文です。")]
+    [InlineData("公式（https://example.com/）を見て。次の文です。", "公式（）を見て。次の文です。")]
+    [InlineData("「http://example.com/?q=1&r=2#top」、です。", "「」、です。")]
+    public void URL_の直後に空白がなくても_続く日本語は残す(string input, string expected)
+    {
+        // Japanese does not put a space after a URL, so waiting for one would drop the rest of the reply.
+        Run(input).ShouldBe(expected);
+
+        // The end of the URL can fall in a later fragment.
+        foreach (var size in (int[])[1, 2, 3, 5, 8, 13])
+        {
+            Run(Split(input, size)).ShouldBe(expected, $"分割幅 {size} で結果が一致しません。");
+        }
+    }
+
+    [Theory]
     [InlineData("**強調**です", "強調です")]
     [InlineData("```コード```", "コード")]
     [InlineData("__下線__", "下線")]
