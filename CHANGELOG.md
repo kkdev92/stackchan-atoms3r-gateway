@@ -13,6 +13,12 @@ changes something on this side.
 
 ## [Unreleased]
 
+### Fixed
+
+- In the reference host, `get_current_time` returns the date and the time as two sentences instead
+  of one line of figures. The default model often left the time out of its answer, or said that it
+  did not know it.
+
 ## [0.2.0] - 2026-12-29
 
 ### Breaking
