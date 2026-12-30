@@ -13,7 +13,7 @@ changes something on this side.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-13
+## [0.2.0] - 2026-12-29
 
 ### Breaking
 
