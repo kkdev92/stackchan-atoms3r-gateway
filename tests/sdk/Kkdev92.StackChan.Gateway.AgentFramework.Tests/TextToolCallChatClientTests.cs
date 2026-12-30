@@ -76,6 +76,20 @@ public sealed class TextToolCallChatClientTests
         text.ShouldBe(broken);
     }
 
+    [Theory]
+    [InlineData("""<tool_call>{"name": "say", "arguments": {"text": "\ud83d"}}</tool_call>""")]
+    [InlineData("""<tool_call>{"name": "say", "arguments": {"\ud83d": 1}}</tool_call>""")]
+    [InlineData("""<tool_call>{"name": "say\ude00", "arguments": {}}</tool_call>""")]
+    public void 文字として読めないエスケープを含む_JSON_は本文のまま残す(string broken)
+    {
+        // The JSON is well formed, but half of a surrogate pair has no string value.
+        var buffer = new StringBuilder(broken);
+        var (calls, text) = ToolCallText.DrainBuffer(buffer, flush: true);
+
+        calls.ShouldBeEmpty();
+        text.ShouldBe(broken);
+    }
+
     [Fact]
     public void ツール呼び出しがなければ_本文をそのまま返す()
     {

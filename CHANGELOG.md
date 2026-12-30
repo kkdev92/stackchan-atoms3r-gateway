@@ -60,6 +60,10 @@ following minimum versions before upgrading the eight packages together.
   space, which in Japanese is often the rest of the reply.
 - When Runtime splits a sentence that has no punctuation, it no longer cuts an emoji or an expression
   marker such as `[happy]` in two.
+- AgentFramework calls the model even if a capability that a trigger word started has nothing to say
+  or reaches its own time limit. Either of these used to fail the turn.
+- A tool call written as text with a broken Unicode escape stays in the reply as text. It used to
+  fail the turn.
 
 ## [0.2.0] - 2026-12-29
 
