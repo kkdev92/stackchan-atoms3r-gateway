@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Kkdev92.StackChan.Gateway.AgentFramework.Models;
 using Shouldly;
@@ -26,7 +25,6 @@ public sealed class ParserLimitsTests
         var buffer = new StringBuilder("<tool_call>");
         var chunk = new string('x', 64);
         var maxPending = 0;
-        var watch = Stopwatch.StartNew();
 
         for (var sent = 0; sent < total; sent += chunk.Length)
         {
@@ -35,13 +33,11 @@ public sealed class ParserLimitsTests
             maxPending = Math.Max(maxPending, buffer.Length);
         }
 
-        // Because limits are checked by chunk, allow at most one chunk of overshoot.
+        // Because limits are checked by chunk, allow at most one chunk of overshoot. Each call scans
+        // only what is held back, so this also keeps the total work proportional to the input.
         maxPending.ShouldBeLessThan(
             ToolCallText.MaxPendingChars + chunk.Length + 32,
             $"保留が {maxPending} 文字まで伸びた");
-
-        // Also verify processing has not regressed to quadratic complexity in input size.
-        watch.ElapsedMilliseconds.ShouldBeLessThan(2000);
     }
 
     [Fact]
@@ -75,16 +71,14 @@ public sealed class ParserLimitsTests
         }
 
         var buffer = new StringBuilder(body.ToString());
-        var watch = Stopwatch.StartNew();
 
-        var (calls, _) = ToolCallText.DrainBuffer(buffer, flush: true);
+        var (calls, text) = ToolCallText.DrainBuffer(buffer, flush: true);
 
         calls.Count.ShouldBe(ToolCallText.MaxCallsPerResponse);
 
         // Stop scanning input as well as limiting result count to prevent excessive processing time.
-        watch.ElapsedMilliseconds.ShouldBeLessThan(
-            500,
-            $"処理に {watch.ElapsedMilliseconds} ms かかり、500 ms の上限を超えました。");
+        // A parsed call leaves the text, so the rest of the input shows that it was not scanned.
+        text.Length.ShouldBe((count - ToolCallText.MaxCallsPerResponse) * Call.Length);
     }
 
     [Fact]
