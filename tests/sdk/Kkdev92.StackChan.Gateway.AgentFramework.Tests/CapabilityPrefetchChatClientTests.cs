@@ -380,6 +380,88 @@ public sealed class CapabilityPrefetchChatClientTests
         return (fake, [.. ran]);
     }
 
+    [Theory]
+    [InlineData("", "はれです。", "はれです。")]
+    [InlineData("はれです。", "", "はれです。")]
+    [InlineData("はれです。", " ", "はれです。")]
+    [InlineData("", "", "")]
+    public async Task 空の結果があっても_残りの結果をモデルへ渡す(string first, string second, string expected)
+    {
+        var fake = new FakeChatClient();
+        using var client = new CapabilityPrefetchChatClient(
+            fake,
+            new Dictionary<string, IReadOnlyList<string>>
+            {
+                ["first"] = ["天気"],
+                ["second"] = ["気温"],
+            });
+
+        var options = new ChatOptions
+        {
+            Tools =
+            [
+                AIFunctionFactory.Create(() => first, "first"),
+                AIFunctionFactory.Create(() => second, "second"),
+            ],
+        };
+
+        await DrainAsync(client, options, "天気と気温は？");
+
+        Results(fake.Seen.ShouldHaveSingleItem()).ShouldHaveSingleItem().ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Capability_が自分の制限時間で中断しても_モデルを呼び出す()
+    {
+        // HttpClient.Timeout surfaces as TaskCanceledException while the turn itself is still running.
+        var fake = new FakeChatClient();
+        var failures = new List<string>();
+
+        using var client = new CapabilityPrefetchChatClient(
+            fake, Triggers, (name, exception) => failures.Add($"{name}: {exception.GetType().Name}"));
+
+        var options = new ChatOptions
+        {
+            Tools = [AIFunctionFactory.Create(
+                string () => throw new TaskCanceledException("timed out"), "get_current_time")],
+        };
+
+        await DrainAsync(client, options, "いま何時ですか");
+
+        // Continue as for any other failure: report it and leave the request as it was.
+        fake.Seen.ShouldHaveSingleItem().ShouldHaveSingleItem().Role.ShouldBe(ChatRole.User);
+        failures.ShouldBe(["get_current_time: TaskCanceledException"]);
+    }
+
+    [Fact]
+    public async Task ターンのキャンセル中は_モデルを呼び出さない()
+    {
+        using var turn = new CancellationTokenSource();
+        var fake = new FakeChatClient();
+        using var client = new CapabilityPrefetchChatClient(fake, Triggers);
+
+        var options = new ChatOptions
+        {
+            Tools = [AIFunctionFactory.Create(
+                string () =>
+                {
+                    turn.Cancel();
+                    throw new OperationCanceledException(turn.Token);
+                },
+                "get_current_time")],
+        };
+
+        await Should.ThrowAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var _ in client.GetStreamingResponseAsync(
+                [new ChatMessage(ChatRole.User, "いま何時ですか")], options, turn.Token))
+            {
+            }
+        });
+
+        fake.Seen.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task 前のターンにツール結果があっても_新しいターンでは_Capability_を実行する()
     {

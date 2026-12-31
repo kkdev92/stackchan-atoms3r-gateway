@@ -298,8 +298,9 @@ internal static class ToolCallText
 
             return new FunctionCallContent(callId, functionName, arguments);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            // Well-formed JSON can still escape half of a surrogate pair, which has no string value.
             return null;
         }
     }

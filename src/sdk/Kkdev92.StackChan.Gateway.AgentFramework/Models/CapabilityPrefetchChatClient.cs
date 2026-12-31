@@ -175,6 +175,12 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
 
         foreach (var result in results)
         {
+            // A capability may have nothing to say.
+            if (string.IsNullOrWhiteSpace(result))
+            {
+                continue;
+            }
+
             if (text.Length > 0)
             {
                 text.Append('\n');
@@ -193,7 +199,11 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
     }
 
     /// <summary>Invokes a capability and converts its result to text for the model.</summary>
-    /// <remarks>On failure, this reports the exception and returns <see langword="null"/> without stopping the turn.</remarks>
+    /// <remarks>
+    /// On failure, this reports the exception and returns <see langword="null"/> without stopping the turn.
+    /// A capability that reaches its own time limit throws <see cref="OperationCanceledException"/> as well,
+    /// so only the cancellation of the turn passes through.
+    /// </remarks>
     private static async Task<string?> RunAsync(
         AIFunction function,
         Action<string, Exception>? onFailed,
@@ -215,7 +225,8 @@ internal sealed class CapabilityPrefetchChatClient : DelegatingChatClient
                 _ => value.ToString(),
             };
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (
+            exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             GatewayTelemetry.CapabilityCalled(function.Name, "prefetch-failed");
 
