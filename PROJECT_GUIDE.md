@@ -210,15 +210,16 @@ Hardware tests are not available in CI. If you tested on a device, say which fir
 `Kkdev92.StackChan.*` entries in `Directory.Packages.props` are copies of it and must move in the
 same commit, because the reference host resolves the SDK through them.
 
-1. Pull request: raise `VersionPrefix` and the eight entries, add the `CHANGELOG.md` section, and
-   update the README status line. Merge it.
+1. Pull request: raise `VersionPrefix` and the eight entries, and add the `CHANGELOG.md` section.
+   Merge it.
 2. Dispatch `release.yml` by hand. A manual run is a dry run: it builds, packs and stops before
    the push. Tags are what people check out, so a pipeline that fails after the tag exists costs a
    version number.
 3. Run the hardware check. Flash the device, start the gateway in fixed-response mode, and have a
    conversation. This check covers the microphone, speaker, and end-to-end latency, which CI does
    not exercise.
-4. Tag `vX.Y.Z` at that commit and push it.
+4. Tag `vX.Y.Z` at that commit on `main` and push it. The release workflow stops before it builds
+   anything if the commit is not on `main`.
 5. Approve the `release` environment.
 
 `check-version.ps1` runs in both CI and the release workflow, and compares the tag against

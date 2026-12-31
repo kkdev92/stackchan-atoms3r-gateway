@@ -2,7 +2,7 @@ name: release
 
 # Publishes the eight Kkdev92.StackChan.* packages to nuget.org.
 #
-# NuGet.org does not allow a version to be replaced or re-uploaded. Four controls
+# NuGet.org does not allow a version to be replaced or re-uploaded. Five controls
 # protect the publication step:
 #
 #   1. The whole chain runs again at the tagged commit, rather than trusting an
@@ -14,6 +14,8 @@ name: release
 #      publish.
 #   4. Trusted Publishing (OIDC) means no long-lived API key exists to leak. The
 #      key this run uses is minted for it and expires.
+#   5. The tagged commit has to be on `main`, so nothing is published that did not
+#      go through a pull request.
 #
 # Before the first release: register a Trusted Publishing policy on nuget.org for
 # this repository and this workflow file name, reserve the Kkdev92.StackChan.* ID prefix,
@@ -53,6 +55,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # A tag can be created on any commit. The tag ruleset protects a tag once it exists, not the
+      # choice of the commit.
+      - name: Check that the tagged commit is on main
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          # The checkout is shallow. This fetch adds the commits of main that it does not have.
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error 'The tagged commit is not on main. Merge it, then tag the commit on main.'
+            exit 1
+          }
+
+          Write-Host 'The tagged commit is on main.'
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
 
