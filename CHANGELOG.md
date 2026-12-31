@@ -56,6 +56,10 @@ following minimum versions before upgrading the eight packages together.
   reported as `unavailable`. It used to be reported as `internal`.
 - Protocol.Atoms3R answers `400` to a WAV that holds a single byte of audio. It used to accept the
   request and then report `internal`.
+- Text that follows a URL without a space is spoken. Runtime used to drop everything up to the next
+  space, which in Japanese is often the rest of the reply.
+- When Runtime splits a sentence that has no punctuation, it no longer cuts an emoji or an expression
+  marker such as `[happy]` in two.
 
 ## [0.2.0] - 2026-12-29
 

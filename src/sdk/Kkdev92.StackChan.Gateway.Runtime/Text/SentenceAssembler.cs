@@ -83,9 +83,40 @@ public sealed class SentenceAssembler
         {
             // Prefer the last comma before the limit when splitting a long sentence.
             var comma = text.LastIndexOfAny(['、', ','], MaxSentenceChars - 1);
-            return comma > 0 ? comma + 1 : MaxSentenceChars;
+            return comma > 0 ? comma + 1 : FindLimitCut(text);
         }
 
         return -1;
+    }
+
+    /// <summary>Returns the boundary at the length limit, moved forward to keep a character or marker whole.</summary>
+    private static int FindLimitCut(string text)
+    {
+        // Half of a surrogate pair cannot be sent or synthesized.
+        var cut = char.IsHighSurrogate(text[MaxSentenceChars - 1])
+            ? MaxSentenceChars - 1
+            : MaxSentenceChars;
+
+        // Keep an expression marker with the text it belongs to. Its end may not have arrived yet.
+        var open = text.LastIndexOf('[', cut - 1);
+
+        if (open <= 0)
+        {
+            return cut;
+        }
+
+        var candidate = text.AsSpan(open);
+
+        foreach (var marker in ExpressionMarkers.All)
+        {
+            var length = Math.Min(marker.Length, candidate.Length);
+
+            if (open + marker.Length >= cut && candidate[..length].SequenceEqual(marker.AsSpan(0, length)))
+            {
+                return open;
+            }
+        }
+
+        return cut;
     }
 }
