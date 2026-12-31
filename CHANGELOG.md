@@ -13,12 +13,27 @@ changes something on this side.
 
 ## [Unreleased]
 
+### Breaking
+
+The SDK still targets .NET 10. If you pin dependencies in your application, update the
+following minimum versions before upgrading the eight packages together.
+
+- AgentFramework, Diagnostics and Runtime now require
+  `Microsoft.Extensions.Options.ConfigurationExtensions` 11.0.1 (was 10.0.16).
+- AgentFramework now requires `Microsoft.Extensions.Hosting.Abstractions` 11.0.1 (was 10.0.16).
+
 ### Added
 
 - AgentFramework can send a short text with a tool call that a trigger word started
   (`AgentFrameworkOptions.PrefetchedCallText`, `StackChan:Agent:PrefetchedCallText`). The call has
   no text of its own, and a small local model could answer with the single word `None`. The option
   is empty by default, which sends the call as before. The reference host sets a Japanese sentence.
+
+### Changed
+
+- AgentFramework raises the minimum version of `Microsoft.Extensions.AI` from 11.0.1 to 11.1.0.
+- AgentFramework, Capabilities and Runtime raise the minimum version of
+  `Microsoft.Extensions.Logging.Abstractions` from 11.0.0 to 11.0.1.
 
 ### Fixed
 
