@@ -50,7 +50,7 @@ if (offline)
 
     // Reject unauthenticated LAN exposure in offline mode unless it is explicitly allowed.
     var risk = NetworkExposure.DescribeRisk(
-        configuration[NetworkExposure.UrlsKey],
+        NetworkExposure.ListenerUrls(configuration),
         hasToken: !string.IsNullOrEmpty(
             configuration.GetSection(Atoms3ROptions.SectionName)[nameof(Atoms3ROptions.Token)]),
         allowUnauthenticatedLan: configuration

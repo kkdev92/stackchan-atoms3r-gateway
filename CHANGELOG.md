@@ -64,6 +64,9 @@ following minimum versions before upgrading the eight packages together.
   or reaches its own time limit. Either of these used to fail the turn.
 - A tool call written as text with a broken Unicode escape stays in the reply as text. It used to
   fail the turn.
+- In the reference host, the check that refuses unauthenticated access from the network also reads
+  `Kestrel:Endpoints` and the port settings of ASP.NET Core. It used to read only `Urls`, which
+  Kestrel ignores when its own section defines an endpoint.
 
 ## [0.2.0] - 2026-12-29
 

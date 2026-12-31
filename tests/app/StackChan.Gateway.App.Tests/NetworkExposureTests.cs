@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 using StackChan.Gateway.App.Security;
 using Xunit;
@@ -73,4 +74,46 @@ public sealed class NetworkExposureTests
     [InlineData("not a url")]
     public void 外部公開する待ち受け先を判定する(string urls) =>
         NetworkExposure.IsLoopbackOnly(urls).ShouldBeFalse();
+
+    [Theory]
+    [InlineData("Urls=" + Lan)]
+    // Kestrel ignores Urls when its own section defines an endpoint.
+    [InlineData("Urls=" + Loopback, "Kestrel:Endpoints:Http:Url=" + Lan)]
+    [InlineData(
+        "Urls=" + Loopback,
+        "Kestrel:Endpoints:Http:Url=" + Loopback,
+        "Kestrel:Endpoints:Other:Url=" + Lan)]
+    // Without Urls, a port alone means every interface.
+    [InlineData("Urls=", "http_ports=8080")]
+    [InlineData("Urls=", "https_ports=8443")]
+    public async Task 実際の待ち受け先が_LAN_なら_認証トークンなしでは起動しない(params string[] settings)
+    {
+        await using var gateway = new GatewayFactory();
+        await using var factory = Configure(gateway, settings);
+
+        Should.Throw<InvalidOperationException>(() => factory.Services)
+            .Message.ShouldContain(NetworkExposure.AllowUnauthenticatedLanKey);
+    }
+
+    [Theory]
+    [InlineData("Urls=" + Lan, "Kestrel:Endpoints:Http:Url=" + Loopback)]
+    [InlineData("Urls=" + Loopback, "http_ports=8080")]
+    public async Task 使われない設定だけが_LAN_を指すなら_認証トークンなしでも起動する(params string[] settings)
+    {
+        await using var gateway = new GatewayFactory();
+        await using var factory = Configure(gateway, settings);
+
+        factory.Services.ShouldNotBeNull();
+    }
+
+    private static WebApplicationFactory<Program> Configure(GatewayFactory gateway, string[] settings) =>
+        gateway.WithWebHostBuilder(builder =>
+        {
+            foreach (var setting in settings)
+            {
+                var separator = setting.IndexOf('=', StringComparison.Ordinal);
+
+                builder.UseSetting(setting[..separator], setting[(separator + 1)..]);
+            }
+        });
 }
