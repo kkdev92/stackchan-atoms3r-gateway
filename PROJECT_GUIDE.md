@@ -122,6 +122,12 @@ It does three things in order, and stops at the first failure:
 3. dotnet test src/app/StackChan.Gateway.App.slnx   against those packages
 ```
 
+Step 2 compares every package with the one last published, `PackageValidationBaselineVersion` in
+`src/sdk/Directory.Build.props`, and fails on a change that breaks an application compiled against
+it. If the break is intended, run
+`dotnet pack src/sdk/StackChan.Gateway.Sdk.slnx -c Release -p:ApiCompatGenerateSuppressionFile=true`,
+commit the `CompatibilitySuppressions.xml` it writes, and list the break in `CHANGELOG.md`.
+
 Step 3 verifies the package contents. A project reference resolves what the compiler can see,
 while a package reference resolves what was actually packed. A type left `internal`, a dependency
 missing from the `.nuspec`, or a project that does not pack can pass step 1 but fail step 3.
@@ -210,8 +216,9 @@ Hardware tests are not available in CI. If you tested on a device, say which fir
 `Kkdev92.StackChan.*` entries in `Directory.Packages.props` are copies of it and must move in the
 same commit, because the reference host resolves the SDK through them.
 
-1. Pull request: raise `VersionPrefix` and the eight entries, and add the `CHANGELOG.md` section.
-   Merge it.
+1. Pull request: raise `VersionPrefix` and the eight entries, set
+   `PackageValidationBaselineVersion` to the version released before this one, and add the
+   `CHANGELOG.md` section. Merge it.
 2. Dispatch `release.yml` by hand. A manual run is a dry run: it builds, packs and stops before
    the push. Tags are what people check out, so a pipeline that fails after the tag exists costs a
    version number.
@@ -225,7 +232,8 @@ same commit, because the reference host resolves the SDK through them.
 `check-version.ps1` runs in both CI and the release workflow, and compares the tag against
 `VersionPrefix`, the eight central entries and the `CHANGELOG.md` heading. A tag from a commit
 with mismatched versions fails there rather than reaching NuGet.org, which does not allow a
-version to be replaced.
+version to be replaced. It also fails when `PackageValidationBaselineVersion` is not the last
+published version.
 
 All eight packages are released together at the same version. Releasing one alone would leave the
 others pointing at an older contract.

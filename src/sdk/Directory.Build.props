@@ -35,10 +35,25 @@
     <DebugType>portable</DebugType>
   </PropertyGroup>
 
-  <!-- Package validation is disabled until a baseline package is available for API comparison. -->
+  <!--
+    Pack compares every package with the one last published, and fails on a change that breaks an
+    application compiled against it.
+
+    eng/pack-sdk.ps1 fetches the published packages into .packages-baseline. Given the version alone,
+    restore would look for them in the local feed, which holds packages built here under the same
+    version until a release raises it.
+  -->
   <PropertyGroup>
-    <EnablePackageValidation>false</EnablePackageValidation>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.2.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselinePath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', '.packages-baseline', '$(MSBuildProjectName.ToLowerInvariant())', '$(PackageValidationBaselineVersion)', '$(MSBuildProjectName.ToLowerInvariant()).$(PackageValidationBaselineVersion).nupkg'))</PackageValidationBaselinePath>
   </PropertyGroup>
+
+  <Target Name="RequireThePublishedPackage"
+          BeforeTargets="RunPackageValidation"
+          Condition="'$(EnablePackageValidation)' == 'true' and '$(IsPackable)' == 'true' and !Exists('$(PackageValidationBaselinePath)')">
+    <Error Text="$(MSBuildProjectName) $(PackageValidationBaselineVersion), which this package is compared with, is not in .packages-baseline. Run eng/pack-sdk.ps1, which fetches it." />
+  </Target>
 
   <ItemGroup>
     <!-- Publish each package README on NuGet.org and include it in the package. -->

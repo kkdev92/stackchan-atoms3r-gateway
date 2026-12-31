@@ -6,6 +6,9 @@
     The application consumes SDK packages from artifacts. When a package is rebuilt at the
     same version, this script removes only Kkdev92.StackChan.* from the repository-local package
     cache so restore uses the new content. It does not modify the global package cache.
+
+    Every package is compared with the one last published. The first run fetches those from
+    NuGet.org into .packages-baseline.
 #>
 [CmdletBinding()]
 param([string]$Configuration = 'Release')
@@ -18,6 +21,20 @@ $root = Split-Path -Parent $PSScriptRoot
 Get-ChildItem (Join-Path $root 'artifacts') -ErrorAction SilentlyContinue |
     Where-Object { $_.Extension -in '.nupkg', '.snupkg' } |
     Remove-Item -Force
+
+# Fetch the published packages that package validation compares with. The source is named because
+# nuget.config takes Kkdev92.StackChan.* from artifacts. A new package has nothing to be compared
+# with until it is published: leave it out here and turn EnablePackageValidation off in its project.
+$props = Get-Content -LiteralPath (Join-Path $root 'src/sdk/Directory.Build.props') -Raw
+if ($props -notmatch '<PackageValidationBaselineVersion>([^<]+)</PackageValidationBaselineVersion>') {
+    throw 'PackageValidationBaselineVersion was not found in src/sdk/Directory.Build.props.'
+}
+$baseline = $Matches[1].Trim()
+$published = Get-ChildItem (Join-Path $root 'src/sdk') -Directory | ForEach-Object { "$($_.Name)@$baseline" }
+
+dotnet package download @published --source https://api.nuget.org/v3/index.json `
+    --output (Join-Path $root '.packages-baseline') --verbosity quiet
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 dotnet pack (Join-Path $root 'src/sdk/StackChan.Gateway.Sdk.slnx') -c $Configuration `
     -o (Join-Path $root 'artifacts')
