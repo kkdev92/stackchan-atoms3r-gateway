@@ -11,6 +11,9 @@
       2. The release tag. NuGet.org does not allow replacing a published package version, so
          the tag and package version must agree before publication.
 
+      3. PackageValidationBaselineVersion, which has to be the last published version. An older
+         one would miss a break in what was added since.
+
 .PARAMETER Tag
     Tag to validate, for example v0.1.0. An empty value skips tag validation.
 
@@ -85,6 +88,18 @@ if (Test-Path -LiteralPath $changelogPath) {
         throw "CHANGELOG.md does not contain a '## [$version] - YYYY-MM-DD' heading."
     }
     Write-Host "changelog: ## [$version]"
+
+    # The last published version is this one, or the one before it while this one is being released.
+    if ($props -notmatch '<PackageValidationBaselineVersion>([^<]+)</PackageValidationBaselineVersion>') {
+        throw "PackageValidationBaselineVersion was not found in $propsPath."
+    }
+    $baseline = $Matches[1].Trim()
+    $released = [regex]::Matches($changelog, '(?m)^##\s+\[(\d+\.\d+\.\d+)\]\s+-\s+\d{4}-\d{2}-\d{2}\s*$') |
+        Select-Object -First 2 | ForEach-Object { $_.Groups[1].Value }
+    if ($baseline -notin $released) {
+        throw "PackageValidationBaselineVersion is $baseline. Set it to the last published version: $($released -join ' or ')."
+    }
+    Write-Host "baseline: $baseline"
 }
 
 Write-Host 'ok'

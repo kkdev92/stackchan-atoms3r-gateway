@@ -1,6 +1,7 @@
 bin/
 obj/
 .packages/
+.packages-baseline/
 TestResults/
 
 # Packages produced by pack-sdk.ps1. nuget.config points a package source here so the
