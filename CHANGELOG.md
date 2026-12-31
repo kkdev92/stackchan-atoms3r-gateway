@@ -40,6 +40,10 @@ following minimum versions before upgrading the eight packages together.
 - In the reference host, `get_current_time` returns the date and the time as two sentences instead
   of one line of figures. The default model often left the time out of its answer, or said that it
   did not know it.
+- Protocol.Atoms3R sends emoji, rare kanji and full-width spaces as plain UTF-8. It used to write
+  them as `\uXXXX`, a form that the firmware does not read, and the firmware dropped the event. The
+  beginning of such a sentence was not spoken and its caption was missing, or the display did not
+  show what the user had said.
 
 ## [0.2.0] - 2026-12-29
 

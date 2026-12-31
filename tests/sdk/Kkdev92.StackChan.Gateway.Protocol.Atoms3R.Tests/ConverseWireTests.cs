@@ -146,6 +146,44 @@ public sealed class ConverseWireTests
         char.IsHighSurrogate(text[^1]).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("きょうの\u3000てんき")]
+    [InlineData("やあ😀")]
+    [InlineData("𠮷野家へ行きたい")]
+    public async Task 音声認識結果を_デバイスが読める形で送信する(string spoken)
+    {
+        // The firmware drops a conversation.text event that contains a \uXXXX escape.
+        await using var host = await ProtocolHost.StartAsync();
+        host.Runtime.Events.AddRange([
+            new TranscriptAvailable(spoken),
+            new TurnCompleted(TurnCompletionReason.Completed),
+        ]);
+
+        var body = await ReadBodyAsync(host);
+
+        ConformanceChecks
+            .Run(ConformanceChecks.ExpectedContentType, body, [spoken])
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task 応答文に絵文字があっても_その文の音声をデバイスが読める形で送信する()
+    {
+        // The caption and the first audio of a sentence share one event, so an escape that the
+        // firmware cannot read loses both.
+        await using var host = await ProtocolHost.StartAsync();
+        host.Runtime.Events.AddRange([
+            new ReplyAudioAvailable("はい😀、どうぞ。", SpeechExpression.Happy, Audio(5000)),
+            new TurnCompleted(TurnCompletionReason.Completed),
+        ]);
+
+        var body = await ReadBodyAsync(host);
+
+        ConformanceChecks
+            .Run(ConformanceChecks.ExpectedContentType, body, ["[happy]はい😀、どうぞ。"])
+            .ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task PCMは_4096_バイト単位で分割し_連続するシーケンス番号を付ける()
     {
