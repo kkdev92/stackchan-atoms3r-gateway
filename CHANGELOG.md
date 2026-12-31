@@ -13,6 +13,8 @@ changes something on this side.
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Breaking
 
 The SDK still targets .NET 10. If you pin dependencies in your application, update the
@@ -179,7 +181,8 @@ First release, published to NuGet.org.
 - Verified on real hardware. Regression coverage includes admission ordering, malformed WAV
   chunk lengths, and parser complexity
 
-[Unreleased]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kkdev92/stackchan-atoms3r-gateway/releases/tag/v0.3.0
 [0.2.0]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/kkdev92/stackchan-atoms3r-gateway/compare/v0.1.0...v0.1.1
