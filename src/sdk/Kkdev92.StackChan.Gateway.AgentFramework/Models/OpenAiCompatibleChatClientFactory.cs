@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using OpenAI;
 
@@ -37,7 +38,18 @@ internal static class OpenAiCompatibleChatClientFactory
 
         var client = new OpenAIClient(
             new ApiKeyCredential(options.ApiKey),
-            new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) });
+            new OpenAIClientOptions
+            {
+                Endpoint = new Uri(options.Endpoint),
+
+                // By default the client sends a failed request up to three more times. The device decides
+                // whether to try again, and it would learn of the failure only after those attempts.
+                RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+
+                // The turn has a time limit of its own, which leaves room for a model that starts slowly.
+                // The client's default of 100 seconds would end the call before a longer limit does.
+                NetworkTimeout = Timeout.InfiniteTimeSpan,
+            });
 
         // Measure next to the model so tool-call iteration time is excluded.
         IChatClient inner = new MeasuredChatClient(

@@ -44,6 +44,18 @@ following minimum versions before upgrading the eight packages together.
   them as `\uXXXX`, a form that the firmware does not read, and the firmware dropped the event. The
   beginning of such a sentence was not spoken and its caption was missing, or the display did not
   show what the user had said.
+- When the model cannot be reached, drops the connection during an answer or sends malformed JSON,
+  AgentFramework now reports `unavailable`, which the device may retry. It used to report
+  `internal`.
+- AgentFramework sends each model request once. The client library used to repeat a failed request
+  up to three times before the device learned of the failure. Only the time limit of the turn now
+  ends a slow model call; the library also had one of 100 seconds.
+- An empty `StackChan:Agent:ApiKey` stops the host at startup. The host used to start, and then
+  every turn failed.
+- In the reference host, an answer from whisper.cpp that is valid JSON of an unexpected shape is
+  reported as `unavailable`. It used to be reported as `internal`.
+- Protocol.Atoms3R answers `400` to a WAV that holds a single byte of audio. It used to accept the
+  request and then report `internal`.
 
 ## [0.2.0] - 2026-12-29
 

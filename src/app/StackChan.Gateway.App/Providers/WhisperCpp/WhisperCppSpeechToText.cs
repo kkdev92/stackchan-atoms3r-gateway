@@ -110,6 +110,23 @@ public sealed class WhisperCppSpeechToText(
                     timeout)
                 .ConfigureAwait(false);
 
+            return ReadTranscript(body, checksLanguage);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw ProviderEndpoint.Timeout("speech recognition timed out");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            // A connection lost while the body is being read surfaces as an IOException.
+            throw Unavailable("whisper is unreachable", exception);
+        }
+    }
+
+    private Transcript ReadTranscript(byte[] body, bool checksLanguage)
+    {
+        try
+        {
             using var json = JsonDocument.Parse(body);
 
             var text = json.RootElement.TryGetProperty("text", out var value)
@@ -125,17 +142,10 @@ public sealed class WhisperCppSpeechToText(
             // A result containing only non-speech annotations becomes empty and is handled as no speech.
             return new Transcript(NonSpeechAnnotations.Strip(text));
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            throw ProviderEndpoint.Timeout("speech recognition timed out");
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException)
-        {
-            // A connection lost while the body is being read surfaces as an IOException.
-            throw Unavailable("whisper is unreachable", exception);
-        }
-        catch (JsonException exception)
-        {
+            // JsonElement throws InvalidOperationException when valid JSON has another shape, or when a
+            // string in it cannot be decoded.
             throw Unavailable("whisper returned a malformed answer", exception);
         }
     }

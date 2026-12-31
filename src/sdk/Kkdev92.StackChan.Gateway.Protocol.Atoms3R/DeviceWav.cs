@@ -66,13 +66,16 @@ internal static class DeviceWav
         var available = body.Length - HeaderBytes;
         var length = Math.Min(declared, available);
 
+        // Ignore a trailing half sample. A recording of one byte has no sample at all.
+        length -= length % 2;
+
         if (length <= 0)
         {
             error = "wav is required";
             return false;
         }
 
-        var pcm = body.Slice(HeaderBytes, length - (length % 2));
+        var pcm = body.Slice(HeaderBytes, length);
         var samples = new short[pcm.Length / 2];
         pcm.CopyTo(MemoryMarshal.AsBytes(samples.AsSpan()));
 

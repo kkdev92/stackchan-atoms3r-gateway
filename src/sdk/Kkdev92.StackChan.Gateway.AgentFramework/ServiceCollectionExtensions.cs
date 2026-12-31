@@ -41,6 +41,10 @@ public static class AgentFrameworkServiceCollectionExtensions
                 options => !string.IsNullOrWhiteSpace(options.Model),
                 "StackChan:Agent:Model is required.")
             .Validate(
+                // The client cannot be created without a key, which would fail every turn instead.
+                options => !string.IsNullOrEmpty(options.ApiKey),
+                "StackChan:Agent:ApiKey must not be empty. If the endpoint needs no key, use any placeholder.")
+            .Validate(
                 options => !string.IsNullOrWhiteSpace(options.Name),
                 "StackChan:Agent:Name must not be empty.")
             .Validate(

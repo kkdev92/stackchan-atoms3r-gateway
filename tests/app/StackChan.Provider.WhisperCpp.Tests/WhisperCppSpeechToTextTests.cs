@@ -395,6 +395,29 @@ public sealed class WhisperCppSpeechToTextTests
         exception.Message.ShouldBe("speech recognition failed");
     }
 
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""
+        "こんにちは"
+        """)]
+    [InlineData("""{"text":42}""")]
+    [InlineData("""{"text":"\ud83d"}""")]
+    public async Task 想定と違う形の_JSON_は_ProviderException_として扱う(string answer)
+    {
+        // Another service on the configured port can answer with JSON that whisper.cpp would not return.
+        using var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "*").Respond("application/json", answer);
+
+        using var client = handler.ToHttpClient();
+        var stt = new WhisperCppSpeechToText(() => client, Options);
+
+        var exception = await Should.ThrowAsync<ProviderException>(
+            () => stt.TranscribeAsync(Wav(), TestContext.Current.CancellationToken));
+
+        exception.Code.ShouldBe(GatewayErrorCode.Unavailable);
+        exception.Message.ShouldBe("speech recognition failed");
+    }
+
     [Fact]
     public async Task 接続できない場合は_ProviderException_として扱う()
     {
