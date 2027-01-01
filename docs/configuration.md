@@ -23,7 +23,7 @@ protect values added to it. Use environment variables or the startup script opti
 | Key | Default | What it decides |
 | --- | --- | --- |
 | `MaxConcurrentTurns` | `2` | Turns running at once. The gate is checked **before** a session is registered, so a refused turn leaves no state behind |
-| `TurnTimeoutSeconds` | `120` | Limit for the whole turn. It bounds model and provider stalls even while SSE keep-alives continue. Allow enough time for cold model startup, but keep the value finite so a device cannot remain in `thinking` indefinitely |
+| `TurnTimeoutSeconds` | `120` | Limit for the whole turn. It bounds model and provider stalls even while SSE keep-alives continue. Allow enough time for cold model startup, but keep the value finite so a device cannot remain in `thinking` indefinitely. From firmware 0.1.2, the device itself [ends a conversation after three minutes](https://github.com/kkdev92/stackchan-atoms3r/blob/main/docs/api/device-interface.md#timing-and-cancellation), speaking included, so a value above 180 does not make longer replies possible |
 | `MaxSessions` | `128` | Maximum conversations retained by the runtime. Size this above the expected number of active devices; idle entries are removed before the runtime evicts the least-recently-used entry |
 | `SessionIdleTimeoutMinutes` | `120` | Inactivity period before a conversation is forgotten. The next turn starts with a new conversation history |
 
